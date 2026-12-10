@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Trip Expenses">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#667eea">
+    <meta name="format-detection" content="telephone=no">
+    <title>Rajasthan Trip Planner &amp; Expense Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+            -webkit-text-size-adjust: 100%;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container {
+            max-width: 920px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 20px;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 2px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            flex: 1;
+            flex-shrink: 0;
+            padding: 12px 2px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            white-space: nowrap;
+            font-weight: 600;
+            color: #999;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px; /* 16px stops iOS Safari auto-zoom on focus */
+            min-height: 46px;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button.btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        button.btn-primary:hover {
+            transform: translateY(-2px);
+        }
+
+        button.btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .expense-item {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .expense-details {
+            flex: 1;
+        }
+
+        .expense-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .expense-payer {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .expense-amount {
+            font-size: 18px;
+            font-weight: 700;
+            color: #667eea;
+            margin-right: 10px;
+        }
+
+        .expense-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .btn-delete {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.3s ease;
+        }
+
+        .btn-delete:hover {
+            background: #ff5252;
+        }
+
+        .btn-edit {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.3s ease;
+        }
+
+        .btn-edit:hover {
+            background: #357abd;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 25px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal-close {
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            color: #999;
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .summary-card h3 {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .summary-card .amount {
+            font-size: 36px;
+            font-weight: 700;
+        }
+
+        .member-summary {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .member-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .member-row:last-child {
+            border-bottom: none;
+        }
+
+        .member-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .member-amount {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .settings-group {
+            margin-bottom: 20px;
+        }
+
+        .settings-group h3 {
+            margin-bottom: 12px;
+            color: #333;
+        }
+
+        .settings-group label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            font-weight: 400;
+        }
+
+        .settings-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 10px;
+            cursor: pointer;
+        }
+
+        .sync-status {
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .sync-status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .sync-status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .sync-status.loading {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn-secondary {
+            padding: 12px;
+            background: #f0f0f0;
+            color: #333;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .success-box {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #155724;
+            margin-top: 15px;
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1565c0;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .summary-card .amount {
+                font-size: 32px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+        input[type="date"] { -webkit-appearance: none; appearance: none; background: #fff; }
+        .btn-secondary, .btn-delete, .btn-edit, .tab-btn { touch-action: manipulation; min-height: 44px; }
+        .modal-content { max-height: 90vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .modal-close { min-width: 44px; min-height: 44px; }
+        .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+                 background: #333; color: #fff; padding: 12px 18px; border-radius: 24px; font-size: 14px;
+                 z-index: 2000; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 90%; text-align: center; }
+        .toast.show { opacity: 1; }
+        @media (max-width: 480px) {
+            .content { padding: 16px; }
+            .expense-item { flex-wrap: wrap; }
+            .expense-details { flex-basis: 60%; }
+            .expense-actions { width: 100%; margin-top: 10px; gap: 8px; }
+            .btn-edit, .btn-delete { flex: 1; font-size: 14px; }
+        }
+        @media (max-width: 360px) { .tab-btn { font-size: 11px; } }
+
+        #tripMap { height: 270px; border-radius: 10px; margin-bottom: 6px; z-index: 0; background: #e8eaf6; }
+        .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
+        .chip { flex: 0 0 auto; padding: 8px 14px; border-radius: 20px; border: 2px solid #e0e0e0; background: #fff; font-size: 13px; font-weight: 600; color: #555; min-height: 40px; touch-action: manipulation; }
+        .chip.active { background: #667eea; border-color: #667eea; color: #fff; }
+        .pin { background: #667eea; color: #fff; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+        .day-card { background: #f8f9fa; border-left: 4px solid #667eea; border-radius: 8px; padding: 12px; margin: 10px 0; font-size: 14px; color: #333; }
+        .stay { font-size: 12px; color: #764ba2; font-weight: 600; margin-top: 6px; }
+        .notes { margin: 8px 0 0 18px; font-size: 13px; color: #555; }
+        .notes li { margin-bottom: 3px; }
+        .place-row, .check-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .place-row label, .check-row label { flex: 1; margin: 0; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+        .place-row input[type="checkbox"], .check-row input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; padding: 0; flex: 0 0 auto; }
+        .place-row.done label span, .check-row.done label span { text-decoration: line-through; color: #999; }
+        .maplink { font-size: 13px; font-weight: 600; color: #667eea; text-decoration: none; padding: 10px 12px; border: 1px solid #667eea; border-radius: 6px; white-space: nowrap; }
+        .budget-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
+        .budget-grid .summary-card { margin: 0; }
+        .budget-grid .summary-card .amount { font-size: 24px; overflow-wrap: anywhere; }
+        .budget-track, .bar-track { height: 12px; overflow: hidden; border-radius: 8px; background: #e9eaf4; margin: 10px 0 16px; }
+        .budget-track span, .bar-track span { display: block; height: 100%; background: linear-gradient(90deg, #24a58a, #667eea); transition: width .25s ease; }
+        .report-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(80px, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .report-row .bar-track { margin: 0; height: 8px; }
+        .report-row small { white-space: nowrap; }
+        .chart-button { width: 100%; border: 0; text-align: left; background: #fff; font: inherit; cursor: pointer; }
+        .chart-button:hover, .chart-button:focus-visible { background: #f5f6fb; }
+        .itinerary-edit { display: grid; gap: 10px; margin-top: 12px; }
+        .itinerary-edit label { font-size: 12px; }
+        .itinerary-edit input, .itinerary-edit textarea { font-size: 14px; min-height: 40px; }
+        .itinerary-edit textarea { width: 100%; min-height: 76px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px; font: inherit; resize: vertical; }
+        .booking-card label { display: block; margin-top: 10px; }
+        .booking-card .form-row { align-items: start; }
+        @media (max-width: 480px) { .budget-grid { grid-template-columns: 1fr; } .report-row { grid-template-columns: 1fr; gap: 4px; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧳 Rajasthan Trip</h1>
+            <p>Dec 22–31, 2026 · Itinerary map &amp; expenses</p>
+        </div>
+
+        <div class="content">
+            <div class="tab-buttons">
+                <button class="tab-btn active" data-tab="add-expense">Add</button>
+                <button class="tab-btn" data-tab="expenses">Expenses</button>
+                <button class="tab-btn" data-tab="budget">Budget</button>
+                <button class="tab-btn" data-tab="summary">Reports</button>
+                <button class="tab-btn" data-tab="plan">Itinerary</button>
+                <button class="tab-btn" data-tab="bookings">Bookings</button>
+                <button class="tab-btn" data-tab="settings">Settings</button>
+            </div>
+
+            <!-- Add Expense Tab -->
+            <div id="add-expense" class="tab-content active">
+                <form id="expenseForm">
+                    <div class="form-group">
+                        <label for="expenseName">Expense Description *</label>
+                        <input type="text" id="expenseName" placeholder="e.g., Hotel, Food, Transport" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="expenseAmount">Amount *</label>
+                            <input type="number" id="expenseAmount" inputmode="decimal" placeholder="0.00" step="0.01" min="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="currency">Currency</label>
+                            <select id="currency">
+                                <option value="INR">₹ INR</option>
+                                <option value="USD">$ USD</option>
+                                <option value="EUR">€ EUR</option>
+                                <option value="GBP">£ GBP</option>
+                                <option value="JPY">¥ JPY</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="paidBy">Paid By *</label>
+                        <select id="paidBy" required>
+                            <option value="">-- Select Person --</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="category">Category</label>
+                        <select id="category">
+                            <option value="Accommodation">Accommodation</option>
+                            <option value="Food">Food</option>
+                            <option value="Transport">Transport</option>
+                            <option value="Sightseeing">Sightseeing</option>
+                            <option value="Shopping">Shopping</option>
+                            <option value="Desert activities">Desert activities</option>
+                            <option value="Miscellaneous">Miscellaneous</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="date">Date</label>
+                            <input type="date" id="date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseCity">City</label>
+                            <select id="expenseCity">
+                                <option value="Jaipur">Jaipur</option>
+                                <option value="Jaisalmer">Jaisalmer</option>
+                                <option value="Sam Sand Dunes">Sam Sand Dunes</option>
+                                <option value="Jodhpur">Jodhpur</option>
+                                <option value="Udaipur">Udaipur</option>
+                                <option value="Travel">Travel</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="expenseNotes">Notes</label>
+                        <input type="text" id="expenseNotes" placeholder="Optional details">
+                    </div>
+                    <div class="form-row">
+                        <label><input type="checkbox" id="expenseSplit" checked style="width:auto;min-height:0"> Split equally between members</label>
+                        <label><input type="checkbox" id="expenseFlight" style="width:auto;min-height:0"> Flight (excluded from ground budget)</label>
+                    </div>
+
+                    <button type="submit" class="btn-primary">Add Expense</button>
+                </form>
+
+                <div class="info-box">
+                    💡 Both traveler profiles are ready. Edit names or manage members in Settings.
+                </div>
+            </div>
+
+            <!-- Expenses Tab -->
+            <div id="expenses" class="tab-content">
+                <div id="expenseFilter"></div>
+                <div id="expensesList"></div>
+                <button class="btn-secondary" style="width: 100%; margin-top: 15px;" onclick="clearAllExpenses()">
+                    Clear All Expenses
+                </button>
+            </div>
+
+            <!-- Summary Tab -->
+            <div id="summary" class="tab-content">
+                <div id="reportTotals"></div>
+                <h3>By category</h3><div id="categoryReport" class="report-chart"></div>
+                <h3 style="margin-top:20px">Paid by person</h3><div id="personReport" class="report-chart"></div>
+                <h3 style="margin-top:20px">Daily spending</h3><div id="dailyReport" class="report-chart"></div>
+                <h3 style="margin-top:20px">City spending</h3><div id="cityReport" class="report-chart"></div>
+                <h3 style="margin-top:20px">Settlement</h3><div id="settlementReport"></div>
+            </div>
+
+            <div id="budget" class="tab-content">
+                <h2>Ground-trip budget</h2>
+                <p class="info-box">For two travelers. Flights are tracked separately and excluded from this budget. Only INR expenses count toward utilization.</p>
+                <div class="form-group">
+                    <label for="budgetInput">Total trip budget (INR)</label>
+                    <div class="form-row"><input id="budgetInput" type="number" min="0.01" step="0.01" inputmode="decimal"><button class="btn-secondary" type="button" onclick="saveBudget()">Save budget</button></div>
+                </div>
+                <div id="budgetDashboard"></div>
+            </div>
+
+            <!-- Plan Tab -->
+            <div id="plan" class="tab-content">
+                <div id="tripMap"></div>
+                <div id="mapFallback" class="info-box" style="display:none">Map needs internet. The place list and Maps links below still work.</div>
+                <div style="font-size:11px;color:#999;margin:4px 0 8px">Pins are approximate. Tap “Maps” on a place for exact directions.</div>
+                <div id="dayChips" class="chips"></div>
+                <div id="dayDetail"></div>
+                <h3 id="bookingTitle" style="margin:22px 0 8px;color:#333"></h3>
+            </div>
+
+            <div id="bookings" class="tab-content">
+                <h2>Booking checklist</h2>
+                <div id="bookingProgress"></div>
+                <div id="bookingList"></div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div id="settings" class="tab-content">
+                <div class="settings-group">
+                    <h3>Trip Members</h3>
+                    <div class="form-group">
+                        <label for="newMember">Add Member Name</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="newMember" placeholder="Enter member name" style="flex: 1;">
+                            <button class="btn-secondary" onclick="addMember()" style="width: auto; padding: 12px 20px;">Add</button>
+                        </div>
+                    </div>
+                    <div id="membersList" style="margin-top: 15px;"></div>
+                </div>
+
+                <div class="settings-group">
+                    <h3>Google Sheets Integration</h3>
+                    <button class="btn-primary" onclick="syncToSheets()">Sync to Google Sheets</button>
+                    <div id="syncStatus"></div>
+                    <div class="info-box">Tap the button to send your members and expenses to Google Sheets. Needs internet.</div>
+                </div>
+
+                <div class="settings-group">
+                    <h3>Data Management</h3>
+                    <div class="action-buttons">
+                        <button class="btn-secondary" onclick="exportData()">📥 Export Data</button>
+                        <button class="btn-secondary" onclick="importData()">📤 Import Data</button>
+                    </div>
+                    <input type="file" id="importFile" style="display: none;" accept=".json">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeEditModal()">&times;</button>
+            <div class="modal-header">Edit Expense</div>
+            <form id="editExpenseForm">
+                <div class="form-group">
+                    <label for="editExpenseName">Expense Description</label>
+                    <input type="text" id="editExpenseName" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="editExpenseAmount">Amount</label>
+                        <input type="number" id="editExpenseAmount" inputmode="decimal" step="0.01" min="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editCurrency">Currency</label>
+                        <select id="editCurrency">
+                            <option value="INR">₹ INR</option>
+                            <option value="USD">$ USD</option>
+                            <option value="EUR">€ EUR</option>
+                            <option value="GBP">£ GBP</option>
+                            <option value="JPY">¥ JPY</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="editPaidBy">Paid By</label>
+                    <select id="editPaidBy" required></select>
+                </div>
+
+                <div class="form-group">
+                    <label for="editCategory">Category</label>
+                    <select id="editCategory">
+                        <option value="Accommodation">Accommodation</option>
+                        <option value="Food">Food</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Sightseeing">Sightseeing</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Desert activities">Desert activities</option>
+                        <option value="Miscellaneous">Miscellaneous</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="editDate">Date</label>
+                    <input type="date" id="editDate">
+                </div>
+
+                <div class="form-row">
+                    <label for="editExpenseCity">City<select id="editExpenseCity"><option>Jaipur</option><option>Jaisalmer</option><option>Sam Sand Dunes</option><option>Jodhpur</option><option>Udaipur</option><option>Travel</option></select></label>
+                    <label>Options<span style="display:block"><input type="checkbox" id="editExpenseSplit" style="width:auto;min-height:0"> Split equally</span><span style="display:block"><input type="checkbox" id="editExpenseFlight" style="width:auto;min-height:0"> Flight, exclude from ground budget</span></label>
+                </div>
+                <div class="form-group"><label for="editExpenseNotes">Notes</label><input id="editExpenseNotes" type="text"></div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px;">
+                    <button type="button" class="btn-secondary" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+
+    <script>
+        // Data Storage
+        const APP_DATA_KEY = 'tripExpensesData';
+        
+        // ⚠️ HARDCODED DEPLOYMENT URL - Change this to your actual deployment URL
+        const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbysf3K2AwrS3Sr0iuwzfbQzfzlogK3LPb-giq408ycrZ0PR0-NpV0RJtjAPhthQVsDqgQ/exec';
+        
+        const DEFAULT_BUDGET = 50000;
+        const CURRENCY_SYMBOLS = { INR: '₹', USD: '$', EUR: '€', GBP: '£', JPY: '¥' };
+        const DEFAULT_BOOKINGS = [
+            'Outbound flight: Chennai → Jaipur · Dec 22',
+            'Jaipur accommodation · Dec 22–24',
+            'Jaipur → Jaisalmer AC sleeper bus · Dec 24 night',
+            'Jaisalmer accommodation · Dec 25–27',
+            'Sam Sand Dunes camp · Dec 27',
+            'Desert safari / camel ride · Dec 27',
+            'Jaisalmer → Jodhpur transport · Dec 28',
+            'Jodhpur accommodation · Dec 28–30',
+            'Jodhpur → Udaipur transport · Dec 30',
+            'Udaipur accommodation · Dec 30–31',
+            'Return flight: Udaipur → Coimbatore · Dec 31'
+        ];
+        const DEFAULT_ITINERARY = [
+            { transport: 'Flight Chennai → Jaipur, 5:45 PM', duration: 'Flight duration not provided', stay: 'Jaipur accommodation · night 1 of 2', notes: 'Check in and rest.' },
+            { transport: 'Local transport', duration: 'Local travel', stay: 'Jaipur accommodation · night 2 of 2', notes: 'Amber Fort; Panna Meena Ka Kund; Jal Mahal; Hawa Mahal; Nahargarh Fort sunset.' },
+            { transport: 'AC sleeper bus to Jaisalmer overnight', duration: 'Approx. 10–13 hours', stay: 'Overnight bus', notes: 'City Palace; Jantar Mantar; Johari Bazaar / Bapu Bazaar.' },
+            { transport: 'Arrive by overnight bus; local transport', duration: 'Approx. 10–13 hours from Jaipur', stay: 'Jaisalmer city · night 1 of 2', notes: 'Gadisar Lake; explore local markets.' },
+            { transport: 'Local transport', duration: 'Local travel', stay: 'Jaisalmer city · night 2 of 2', notes: 'Jaisalmer Fort; Patwon Ki Haveli; Nathmal Ki Haveli; Bada Bagh; Kuldhara Village.' },
+            { transport: 'Transfer to Sam Sand Dunes', duration: 'Approx. 45 minutes each way', stay: 'Desert camp · night 1', notes: 'Desert safari / camel ride; sunset; cultural folk dance and dinner. Target activity budget: ₹3,000 for two (estimate, not a confirmed package price).' },
+            { transport: 'Return to Jaisalmer, then travel to Jodhpur by train or bus', duration: 'Jaisalmer → Jodhpur approx. 5–6 hours', stay: 'Jodhpur accommodation · night 1 of 2', notes: 'Sunrise and breakfast at camp; return to Jaisalmer; continue to Jodhpur; check in and rest.' },
+            { transport: 'Local transport', duration: 'Local travel', stay: 'Jodhpur accommodation · night 2 of 2', notes: 'Mehrangarh Fort; Jaswant Thada; Clock Tower; Sardar Market; Blue City exploration.' },
+            { transport: 'Travel to Udaipur; choose bus or other road transport', duration: 'Approx. 5 hours by road; verify the selected service', stay: 'Udaipur accommodation · night 1', notes: 'City Palace if time permits; Jagdish Temple; Lake Pichola boat ride; Bagore Ki Haveli if time permits.' },
+            { transport: 'Flight Udaipur → Coimbatore, 12:30 PM', duration: 'Flight duration not provided', stay: 'Trip complete', notes: 'Check out and reach Udaipur Airport in advance.' }
+        ];
+        const DEFAULT_BOOKING_ITEMS = DEFAULT_BOOKINGS.map(name => ({ name, status: 'pending', amount: '', reference: '', notes: '' }));
+
+        let appData = { members: ['Traveler 1', 'Traveler 2'], expenses: [], budget: DEFAULT_BUDGET, bookings: [], itinerary: [], done: {} };
+
+        let editingExpenseId = null;
+        let expenseFilter = null;
+
+        function esc(t) {
+            return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+        function toast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+        }
+
+        function normalizeCurrency(currency) {
+            const legacy = { '₹': 'INR', '$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
+            return CURRENCY_SYMBOLS[currency] ? currency : (legacy[currency] || 'INR');
+        }
+
+        function formatMoney(amount, currency) {
+            const code = normalizeCurrency(currency);
+            return `${CURRENCY_SYMBOLS[code] || code}${Number(amount || 0).toFixed(2)}${code === 'INR' ? '' : ` ${code}`}`;
+        }
+
+        function cityForDate(date) {
+            if (!date) return 'Travel';
+            if (date <= '2026-12-24') return 'Jaipur';
+            if (date <= '2026-12-26') return 'Jaisalmer';
+            if (date === '2026-12-27') return 'Sam Sand Dunes';
+            if (date <= '2026-12-29') return 'Jodhpur';
+            if (date === '2026-12-30') return 'Udaipur';
+            return 'Travel';
+        }
+
+        // Initialize App
+        function initializeApp() {
+            loadData();
+            setupEventListeners();
+            setDefaultDate();
+            renderMembers();
+            updateUI();
+            document.getElementById('budgetInput').value = appData.budget;
+            renderBookings();
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    switchTab(this.dataset.tab);
+                });
+            });
+
+            document.getElementById('expenseForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                addExpense();
+            });
+
+            document.getElementById('editExpenseForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                saveEditedExpense();
+            });
+
+            document.getElementById('importFile').addEventListener('change', handleImport);
+
+            document.getElementById('editModal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeEditModal();
+                }
+            });
+
+            document.querySelectorAll('.report-chart').forEach(container => {
+                container.addEventListener('click', function(event) {
+                    const button = event.target.closest('[data-report-key]');
+                    if (button) filterExpenses(button.dataset.reportKey, button.dataset.reportValue);
+                });
+            });
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            document.getElementById(tabName).classList.add('active');
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+
+            if (tabName === 'expenses') {
+                renderExpenses();
+            } else if (tabName === 'summary') {
+                updateSummary();
+            } else if (tabName === 'plan') {
+                showPlan();
+            } else if (tabName === 'budget') {
+                renderBudget();
+            } else if (tabName === 'bookings') {
+                renderBookings();
+            } else if (tabName === 'settings') {
+                renderMembers();
+            }
+        }
+
+        // Add Expense
+        function addExpense() {
+            const name = document.getElementById('expenseName').value.trim();
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const paidBy = document.getElementById('paidBy').value;
+            const category = document.getElementById('category').value;
+            const date = document.getElementById('date').value;
+
+            if (!name || !Number.isFinite(amount) || amount <= 0 || !paidBy) {
+                alert('Enter a name, a valid amount greater than zero, and a payer.');
+                return;
+            }
+
+            const expense = {
+                id: Date.now(),
+                name: name,
+                amount: amount,
+                paidBy: paidBy,
+                category: category,
+                date: date,
+                currency: document.getElementById('currency').value,
+                city: document.getElementById('expenseCity').value,
+                notes: document.getElementById('expenseNotes').value.trim(),
+                split: document.getElementById('expenseSplit').checked,
+                isFlight: document.getElementById('expenseFlight').checked,
+                timestamp: new Date().toISOString()
+            };
+
+            appData.expenses.push(expense);
+            saveData();
+            document.getElementById('expenseForm').reset();
+            document.getElementById('expenseSplit').checked = true;
+            setDefaultDate();
+            updateUI();
+            toast('✅ Expense added');
+        }
+
+        // Render Expenses
+        function renderExpenses() {
+            const container = document.getElementById('expensesList');
+            const filterStatus = document.getElementById('expenseFilter');
+            filterStatus.innerHTML = expenseFilter ? `<div class="info-box">Filtered by ${esc(expenseFilter.key)}: ${esc(expenseFilter.value)} <button class="btn-secondary" type="button" onclick="clearExpenseFilter()">Clear filter</button></div>` : '';
+            const filteredExpenses = expenseFilter ? appData.expenses.filter(expense => {
+                const value = expense[expenseFilter.key] || (expenseFilter.key === 'date' ? 'Undated' : 'Unassigned');
+                return value === expenseFilter.value;
+            }) : appData.expenses;
+            
+            if (filteredExpenses.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>${appData.expenses.length ? 'No expenses match this report filter.' : 'No expenses yet. Add your first expense to get started!'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sortedExpenses = [...filteredExpenses].reverse();
+            container.innerHTML = sortedExpenses.map(expense => `
+                    <div class="expense-item">
+                    <div class="expense-details">
+                        <div class="expense-name">${esc(expense.name)}</div>
+                        <div class="expense-payer">Paid by: ${esc(expense.paidBy)} • ${esc(expense.category)} • ${esc(expense.city || 'Unassigned')}${expense.isFlight ? ' • Flight excluded from ground budget' : ''}</div>
+                        ${expense.date ? `<div style="font-size: 11px; color: #999; margin-top: 4px;">${esc(expense.date)}</div>` : ''}
+                        ${expense.notes ? `<div style="font-size: 12px; color: #666; margin-top: 4px;">${esc(expense.notes)}</div>` : ''}
+                    </div>
+                    <div class="expense-amount">${formatMoney(expense.amount, expense.currency)}</div>
+                    <div class="expense-actions">
+                        <button class="btn-edit" onclick="openEditModal(${expense.id})">Edit</button>
+                        <button class="btn-delete" onclick="deleteExpense(${expense.id})">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Delete Expense
+        function deleteExpense(id) {
+            if (confirm('Delete this expense?')) {
+                appData.expenses = appData.expenses.filter(e => e.id !== id);
+                saveData();
+                updateUI();
+                renderExpenses();
+            }
+        }
+
+        // Clear All Expenses
+        function clearAllExpenses() {
+            if (confirm('⚠️ Are you sure you want to delete ALL expenses? This cannot be undone.')) {
+                appData.expenses = [];
+                saveData();
+                updateUI();
+                renderExpenses();
+            }
+        }
+
+        // Add Member
+        function addMember() {
+            const memberName = document.getElementById('newMember').value.trim();
+            
+            if (!memberName) {
+                alert('Please enter a member name');
+                return;
+            }
+
+            if (appData.members.some(member => member.toLowerCase() === memberName.toLowerCase())) {
+                alert('This member already exists');
+                return;
+            }
+
+            appData.members.push(memberName);
+            saveData();
+            document.getElementById('newMember').value = '';
+            renderMembers();
+            updatePaidByOptions();
+        }
+
+        // Remove Member
+        function removeMemberAt(i) {
+            const member = appData.members[i];
+            if (member !== undefined && confirm(`Remove ${member} from active members? Their expense records will be preserved and remain attributed to this name.`)) {
+                appData.members = appData.members.filter(m => m !== member);
+                saveData();
+                updateUI();
+                renderMembers();
+                updatePaidByOptions();
+            }
+        }
+
+        function editMemberAt(i) {
+            const previous = appData.members[i];
+            if (!previous) return;
+            const updated = prompt('Edit member name', previous);
+            if (updated === null) return;
+            const next = updated.trim();
+            if (!next || appData.members.some((member, index) => index !== i && member.toLowerCase() === next.toLowerCase())) {
+                alert('Enter a unique, non-empty member name.');
+                return;
+            }
+            appData.members[i] = next;
+            appData.expenses.forEach(expense => { if (expense.paidBy === previous) expense.paidBy = next; });
+            saveData(); updateUI(); renderMembers();
+        }
+
+        // Render Members List
+        function renderMembers() {
+            const container = document.getElementById('membersList');
+            
+            if (appData.members.length === 0) {
+                container.innerHTML = '<div style="color: #999; padding: 20px; text-align: center;">No members added yet</div>';
+                return;
+            }
+
+            container.innerHTML = appData.members.map((member, i) => `
+                <div class="member-row">
+                    <span class="member-name">👤 ${esc(member)}</span>
+                    <div class="expense-actions"><button class="btn-edit" onclick="editMemberAt(${i})">Edit</button><button class="btn-delete" onclick="removeMemberAt(${i})">Remove</button></div>
+                </div>
+            `).join('');
+        }
+
+        // Update Paid By Options
+        function updatePaidByOptions() {
+            const select = document.getElementById('paidBy');
+            const currentValue = select.value;
+            
+            select.innerHTML = '<option value="">-- Select Person --</option>';
+            appData.members.forEach(member => {
+                const option = document.createElement('option');
+                option.value = member;
+                option.textContent = member;
+                select.appendChild(option);
+            });
+            
+            select.value = currentValue;
+        }
+
+        // Update Summary
+        function updateSummary() {
+            const totals = totalsByCurrency(appData.expenses);
+            document.getElementById('reportTotals').innerHTML = `<div class="summary-card"><h3>Total expenses, by currency</h3><div class="amount">${Object.keys(totals).length ? Object.entries(totals).map(([currency, amount]) => `<div>${formatMoney(amount, currency)}</div>`).join('') : formatMoney(0, 'INR')}</div></div>`;
+            const grouped = (key) => {
+                const result = {};
+                appData.expenses.forEach(expense => {
+                    const label = expense[key] || (key === 'date' ? 'Undated' : 'Unassigned');
+                    result[label] = result[label] || {};
+                    const currency = normalizeCurrency(expense.currency);
+                    result[label][currency] = (result[label][currency] || 0) + expense.amount;
+                });
+                return result;
+            };
+            renderBars('categoryReport', grouped('category'));
+            const payerTotals = grouped('paidBy');
+            renderBars('personReport', payerTotals);
+            renderBars('dailyReport', grouped('date'));
+            renderBars('cityReport', grouped('city'));
+            renderSettlement();
+        }
+
+        function totalsByCurrency(expenses) {
+            return expenses.reduce((totals, expense) => {
+                const currency = normalizeCurrency(expense.currency);
+                totals[currency] = (totals[currency] || 0) + Number(expense.amount || 0);
+                return totals;
+            }, {});
+        }
+
+        function renderBars(id, groups) {
+            const container = document.getElementById(id);
+            const entries = Object.entries(groups);
+            if (!entries.length) { container.innerHTML = '<p class="empty-state">No expenses recorded.</p>'; return; }
+            const reportKey = { categoryReport: 'category', personReport: 'paidBy', dailyReport: 'date', cityReport: 'city' }[id];
+            const maxima = {};
+            entries.forEach(([, values]) => Object.entries(values).forEach(([currency, amount]) => { maxima[currency] = Math.max(maxima[currency] || 0, amount); }));
+            container.innerHTML = entries.sort((a, b) => a[0].localeCompare(b[0])).map(([label, values]) => `<button type="button" class="report-row chart-button" data-report-key="${reportKey}" data-report-value="${esc(label)}" aria-label="Show ${esc(label)} expenses"><strong>${esc(label)}</strong><div>${Object.entries(values).map(([currency, amount]) => `<div class="bar-track"><span title="${esc(label)}: ${formatMoney(amount, currency)}" style="width:${Math.max(3, amount / maxima[currency] * 100)}%"></span></div>`).join('')}</div><small>${Object.entries(values).map(([currency, amount]) => formatMoney(amount, currency)).join('<br>')}</small></button>`).join('');
+        }
+
+        function filterExpenses(key, value) {
+            expenseFilter = { key, value };
+            switchTab('expenses');
+        }
+
+        function clearExpenseFilter() {
+            expenseFilter = null;
+            renderExpenses();
+        }
+
+        function renderSettlement() {
+            const currencySet = new Set(appData.expenses.map(expense => normalizeCurrency(expense.currency)));
+            const settlements = [];
+            currencySet.forEach(currency => {
+                const paid = {};
+                const share = {};
+                appData.members.forEach(member => { paid[member] = 0; share[member] = 0; });
+                appData.expenses.filter(expense => normalizeCurrency(expense.currency) === currency).forEach(expense => {
+                    paid[expense.paidBy] = (paid[expense.paidBy] || 0) + expense.amount;
+                    if (expense.split !== false && appData.members.length) {
+                        appData.members.forEach(member => { share[member] += expense.amount / appData.members.length; });
+                    } else {
+                        share[expense.paidBy] = (share[expense.paidBy] || 0) + expense.amount;
+                    }
+                });
+                const debtors = Object.keys(share).map(member => ({ member, amount: share[member] - (paid[member] || 0) })).filter(item => item.amount > 0.005);
+                const creditors = Object.keys(paid).map(member => ({ member, amount: (paid[member] || 0) - share[member] })).filter(item => item.amount > 0.005);
+                debtors.forEach(debtor => creditors.forEach(creditor => {
+                    const amount = Math.min(debtor.amount, creditor.amount);
+                    if (amount > 0.005) settlements.push(`${esc(debtor.member)} owes ${esc(creditor.member)} ${formatMoney(amount, currency)}`);
+                    debtor.amount -= amount; creditor.amount -= amount;
+                }));
+            });
+            document.getElementById('settlementReport').innerHTML = settlements.length ? settlements.map(item => `<div class="member-row">${item}</div>`).join('') : '<p class="info-box">No settlement due. Unsplit expenses are assigned to the person who paid.</p>';
+        }
+
+        function renderBudget() {
+            const budget = Number(appData.budget) || DEFAULT_BUDGET;
+            const groundExpenses = appData.expenses.filter(expense => normalizeCurrency(expense.currency) === 'INR' && !expense.isFlight);
+            const spent = groundExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+            const remaining = budget - spent;
+            const utilization = budget > 0 ? spent / budget * 100 : 0;
+            const dailyAverage = spent / 10;
+            const perPerson = spent / Math.max(appData.members.length, 1);
+            const percentage = Math.min(100, Math.max(0, utilization));
+            document.getElementById('budgetInput').value = budget;
+            document.getElementById('budgetDashboard').innerHTML = `<div class="budget-grid">
+                <div class="summary-card"><h3>Total trip budget</h3><div class="amount">${formatMoney(budget, 'INR')}</div></div>
+                <div class="summary-card"><h3>Ground expenses · INR only</h3><div class="amount">${formatMoney(spent, 'INR')}</div></div>
+                <div class="summary-card"><h3>Remaining budget</h3><div class="amount">${formatMoney(remaining, 'INR')}</div></div>
+                <div class="summary-card"><h3>Budget utilization</h3><div class="amount">${utilization.toFixed(1)}%</div></div>
+                <div class="summary-card"><h3>Daily average · 10 trip days</h3><div class="amount">${formatMoney(dailyAverage, 'INR')}</div></div>
+                <div class="summary-card"><h3>Per-person ground spending</h3><div class="amount">${formatMoney(perPerson, 'INR')}</div></div>
+            </div><div class="budget-track" role="progressbar" aria-label="Budget utilization" aria-valuenow="${Math.round(percentage)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${percentage}%"></span></div>
+            <p class="expense-payer">Flights are excluded. Other currency expenses are tracked separately and not converted.</p>`;
+        }
+
+        function saveBudget() {
+            const budget = Number(document.getElementById('budgetInput').value);
+            if (!Number.isFinite(budget) || budget <= 0) { alert('Budget must be a valid amount greater than zero.'); return; }
+            appData.budget = budget; saveData(); renderBudget(); toast('Budget saved');
+        }
+
+        function renderBookings() {
+            const items = appData.bookings || [];
+            const booked = items.filter(item => item.status === 'booked').length;
+            const required = items.filter(item => item.status !== 'not-required').length;
+            document.getElementById('bookingProgress').innerHTML = `<p>${booked} of ${required} required bookings confirmed</p><div class="budget-track"><span style="width:${required ? booked / required * 100 : 0}%"></span></div>`;
+            document.getElementById('bookingList').innerHTML = items.map((item, index) => `<div class="day-card booking-card">
+                <strong>${esc(item.name)}</strong>
+                <div class="form-row"><label>Status<select onchange="updateBooking(${index}, 'status', this.value)"><option value="pending" ${item.status === 'pending' ? 'selected' : ''}>Pending</option><option value="booked" ${item.status === 'booked' ? 'selected' : ''}>Booked</option><option value="not-required" ${item.status === 'not-required' ? 'selected' : ''}>Not required</option></select></label>
+                <label>Booking amount (INR)<input type="number" min="0" step="0.01" value="${esc(item.amount)}" onchange="updateBooking(${index}, 'amount', this.value)" placeholder="Optional"></label></div>
+                <label>Booking reference<input value="${esc(item.reference)}" onchange="updateBooking(${index}, 'reference', this.value)" placeholder="Optional"></label>
+                <label>Notes<input value="${esc(item.notes)}" onchange="updateBooking(${index}, 'notes', this.value)" placeholder="Optional"></label></div>`).join('');
+        }
+
+        function updateBooking(index, key, value) {
+            if (!appData.bookings[index]) return;
+            if (key === 'amount' && value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0)) { alert('Booking amount must be zero or greater.'); renderBookings(); return; }
+            appData.bookings[index][key] = value; saveData(); renderBookings();
+        }
+
+        // Update UI
+        function updateUI() {
+            updatePaidByOptions();
+            renderExpenses();
+            updateSummary();
+            if (document.getElementById('budgetDashboard')) renderBudget();
+            if (document.getElementById('bookingList')) renderBookings();
+        }
+
+        // Save Data
+        function saveData() {
+            try { localStorage.setItem(APP_DATA_KEY, JSON.stringify(appData)); }
+            catch (e) { toast('⚠️ Could not save on this device'); }
+        }
+
+        // Load Data
+        function loadData() {
+            let savedData = null;
+            try {
+                const saved = localStorage.getItem(APP_DATA_KEY);
+                if (saved) {
+                    const p = JSON.parse(saved);
+                    if (p && Array.isArray(p.members) && Array.isArray(p.expenses)) {
+                        appData = { ...appData, ...p };
+                        savedData = p;
+                    }
+                }
+            } catch (e) { /* storage blocked or corrupted: start fresh */ }
+            appData.budget = Number(appData.budget) > 0 ? Number(appData.budget) : DEFAULT_BUDGET;
+            appData.bookings = Array.isArray(savedData?.bookings)
+                ? savedData.bookings.map(item => ({ name: String(item.name || 'Booking'), status: ['booked', 'pending', 'not-required'].includes(item.status) ? item.status : 'pending', amount: item.amount ?? '', reference: String(item.reference || ''), notes: String(item.notes || '') }))
+                : DEFAULT_BOOKING_ITEMS.map(item => ({ ...item }));
+            appData.itinerary = Array.isArray(appData.itinerary) && appData.itinerary.length === DEFAULT_ITINERARY.length
+                ? appData.itinerary.map((item, index) => ({ ...DEFAULT_ITINERARY[index], ...item })) : DEFAULT_ITINERARY.map(item => ({ ...item }));
+            appData.expenses = appData.expenses.map(expense => ({ ...expense, amount: Number(expense.amount), currency: normalizeCurrency(expense.currency), city: expense.city || cityForDate(expense.date), notes: expense.notes || '', split: expense.split !== false, isFlight: !!expense.isFlight }));
+        }
+
+        // Set Default Date
+        function setDefaultDate() {
+            const d = new Date();
+            const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0]; // local date, not UTC
+            document.getElementById('date').value = today;
+        }
+
+        // Export Data
+        function exportData() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `trip-expenses-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Import Data
+        function importData() {
+            document.getElementById('importFile').click();
+        }
+
+        // Handle Import
+        function handleImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const imported = JSON.parse(event.target.result);
+                    if (validateImport(imported)) {
+                        if (!confirm('Replace all saved trip data with this imported backup? This cannot be undone.')) return;
+                        appData = {
+                            members: imported.members,
+                            expenses: imported.expenses.map(expense => ({ ...expense, amount: Number(expense.amount), currency: normalizeCurrency(expense.currency), city: expense.city || cityForDate(expense.date), notes: expense.notes || '', split: expense.split !== false, isFlight: !!expense.isFlight })),
+                            budget: imported.budget ?? DEFAULT_BUDGET,
+                            bookings: imported.bookings ?? DEFAULT_BOOKING_ITEMS.map(item => ({ ...item })),
+                            itinerary: imported.itinerary?.length === DEFAULT_ITINERARY.length ? imported.itinerary.map((item, index) => ({ ...DEFAULT_ITINERARY[index], ...item })) : DEFAULT_ITINERARY.map(item => ({ ...item })),
+                            done: imported.done && typeof imported.done === 'object' && !Array.isArray(imported.done) ? imported.done : {}
+                        };
+                        saveData();
+                        updateUI();
+                        renderMembers(); renderBookings();
+                        toast('✅ Data imported');
+                    } else {
+                        alert('Invalid backup. It must include members and expenses with valid records.');
+                    }
+                } catch (err) {
+                    alert('Error reading file: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        function validateImport(data) {
+            const supportedCurrencies = new Set([...Object.keys(CURRENCY_SYMBOLS), '₹', '$', '€', '£', '¥']);
+            return !!data && Array.isArray(data.members) && data.members.every(member => typeof member === 'string') &&
+                Array.isArray(data.expenses) && data.expenses.every(expense => expense && typeof expense.name === 'string' && Number.isFinite(Number(expense.amount)) && Number(expense.amount) > 0 && typeof expense.paidBy === 'string' && (expense.currency === undefined || supportedCurrencies.has(expense.currency))) &&
+                (data.bookings === undefined || (Array.isArray(data.bookings) && data.bookings.every(item => item && typeof item.name === 'string' && (item.status === undefined || ['booked', 'pending', 'not-required'].includes(item.status)) && (item.amount === undefined || item.amount === '' || (Number.isFinite(Number(item.amount)) && Number(item.amount) >= 0))))) &&
+                (data.itinerary === undefined || (Array.isArray(data.itinerary) && data.itinerary.every(item => item && ['title', 'transport', 'duration', 'stay', 'notes'].every(key => item[key] === undefined || typeof item[key] === 'string')))) &&
+                (data.done === undefined || (!!data.done && typeof data.done === 'object' && !Array.isArray(data.done))) &&
+                (data.budget === undefined || (Number.isFinite(Number(data.budget)) && Number(data.budget) > 0));
+        }
+
+        // Sync to Google Sheets
+        function syncToSheets() {
+            const statusDiv = document.getElementById('syncStatus');
+
+            if (!navigator.onLine) {
+                statusDiv.className = 'sync-status error';
+                statusDiv.textContent = '❌ No internet connection. Please try again when you are online.';
+                return;
+            }
+
+            statusDiv.className = 'sync-status loading';
+            statusDiv.textContent = '⏳ Syncing...';
+
+            const sheetsPayload = {
+                ...appData,
+                expenses: appData.expenses.map(expense => {
+                    const currencyCode = normalizeCurrency(expense.currency);
+                    return { ...expense, currency: CURRENCY_SYMBOLS[currencyCode], currencyCode };
+                })
+            };
+
+            fetch(GOOGLE_APPS_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: {
+                    // text/plain is a CORS-safelisted content type and works when
+                    // this file is opened directly on a mobile device.
+                    'Content-Type': 'text/plain;charset=UTF-8',
+                },
+                body: JSON.stringify(sheetsPayload)
+            })
+            .then(() => {
+                statusDiv.className = 'sync-status success';
+                statusDiv.textContent = '✅ Sent to Google Sheets (check the sheet to confirm).';
+                setTimeout(() => {
+                    statusDiv.textContent = '';
+                }, 3000);
+            })
+            .catch((err) => {
+                // Some mobile file viewers block fetch() from file:// pages.
+                // sendBeacon() can still submit the same simple request.
+                const payload = new Blob([JSON.stringify(sheetsPayload)], {
+                    type: 'text/plain;charset=UTF-8'
+                });
+
+                if (navigator.sendBeacon && navigator.sendBeacon(GOOGLE_APPS_SCRIPT_URL, payload)) {
+                    statusDiv.className = 'sync-status success';
+                    statusDiv.textContent = '✅ Sync submitted. Please check Google Sheets in a moment.';
+                } else {
+                    statusDiv.className = 'sync-status error';
+                    statusDiv.textContent = '❌ Sync was blocked by this mobile file viewer. Open the HTML in Chrome or Safari and try again.';
+                }
+            });
+        }
+
+        // Open Edit Modal
+        function openEditModal(expenseId) {
+            const expense = appData.expenses.find(e => e.id === expenseId);
+            if (!expense) return;
+
+            editingExpenseId = expenseId;
+            updateEditPaidByOptions(expense.paidBy);
+
+            document.getElementById('editExpenseName').value = expense.name;
+            document.getElementById('editExpenseAmount').value = expense.amount;
+            document.getElementById('editCurrency').value = expense.currency;
+            document.getElementById('editPaidBy').value = expense.paidBy;
+            document.getElementById('editCategory').value = expense.category;
+            document.getElementById('editDate').value = expense.date;
+            document.getElementById('editExpenseCity').value = expense.city || 'Travel';
+            document.getElementById('editExpenseNotes').value = expense.notes || '';
+            document.getElementById('editExpenseSplit').checked = expense.split !== false;
+            document.getElementById('editExpenseFlight').checked = !!expense.isFlight;
+
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        // Close Edit Modal
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('active');
+            editingExpenseId = null;
+        }
+
+        // Update Edit Paid By Options
+        function updateEditPaidByOptions(currentPayer) {
+            const select = document.getElementById('editPaidBy');
+            select.innerHTML = '';
+            const members = [...appData.members];
+            if (currentPayer && !members.includes(currentPayer)) members.push(currentPayer);
+            members.forEach(member => {
+                const option = document.createElement('option');
+                option.value = member;
+                option.textContent = appData.members.includes(member) ? member : `${member} (archived)`;
+                select.appendChild(option);
+            });
+        }
+
+        // Save Edited Expense
+        function saveEditedExpense() {
+            const expenseIndex = appData.expenses.findIndex(e => e.id === editingExpenseId);
+            if (expenseIndex === -1) return;
+
+            const name = document.getElementById('editExpenseName').value.trim();
+            const amount = parseFloat(document.getElementById('editExpenseAmount').value);
+            const paidBy = document.getElementById('editPaidBy').value;
+            const category = document.getElementById('editCategory').value;
+            const date = document.getElementById('editDate').value;
+            const currency = document.getElementById('editCurrency').value;
+
+            if (!name || !Number.isFinite(amount) || amount <= 0 || !paidBy) {
+                alert('Enter a name, a valid amount greater than zero, and a payer.');
+                return;
+            }
+
+            appData.expenses[expenseIndex] = {
+                ...appData.expenses[expenseIndex],
+                name: name,
+                amount: amount,
+                paidBy: paidBy,
+                category: category,
+                date: date,
+                currency: currency,
+                city: document.getElementById('editExpenseCity').value,
+                notes: document.getElementById('editExpenseNotes').value.trim(),
+                split: document.getElementById('editExpenseSplit').checked,
+                isFlight: document.getElementById('editExpenseFlight').checked
+            };
+
+            saveData();
+            updateUI();
+            closeEditModal();
+            toast('✅ Expense updated');
+        }
+
+        // ===== Itinerary & map =====
+        // place = [name, maps search query, lat, lng]  (coordinates approximate)
+        const TRIP = [
+            { iso: '2026-12-22', day: 'Dec 22 · Tue', title: 'Chennai → Jaipur', stay: 'Jaipur – night 1',
+              notes: ['5:45 PM flight from Chennai', 'Cab to hotel and overnight stay'],
+              places: [['Chennai Airport', 'Chennai International Airport', 12.9941, 80.1709], ['Jaipur (hotel)', 'Jaipur', 26.9124, 75.7873]] },
+            { iso: '2026-12-23', day: 'Dec 23 · Wed', title: 'Jaipur sightseeing', stay: 'Jaipur – night 2',
+              notes: ['Nahargarh Fort for sunset', 'Local Rajasthani dinner'],
+              places: [['Amber Fort', 'Amer Fort, Jaipur', 26.9855, 75.8513], ['Panna Meena Ka Kund', 'Panna Meena Ka Kund, Jaipur', 26.9890, 75.8560], ['Jal Mahal', 'Jal Mahal, Jaipur', 26.9535, 75.8460], ['Hawa Mahal', 'Hawa Mahal, Jaipur', 26.9239, 75.8267], ['Nahargarh Fort', 'Nahargarh Fort, Jaipur', 26.9376, 75.8155]] },
+            { iso: '2026-12-24', day: 'Dec 24 · Thu', title: 'Jaipur → Jaisalmer', stay: 'Overnight on the AC sleeper bus',
+              notes: ['Morning: City Palace and Jantar Mantar', 'Return to hotel, collect luggage', 'Evening: overnight AC sleeper bus to Jaisalmer (10–13 h)'],
+              places: [['City Palace', 'City Palace, Jaipur', 26.9258, 75.8237], ['Jantar Mantar', 'Jantar Mantar, Jaipur', 26.9247, 75.8246], ['Johari Bazaar', 'Johari Bazaar, Jaipur', 26.9186, 75.8266], ['Bapu Bazaar', 'Bapu Bazaar, Jaipur', 26.9170, 75.8230]] },
+            { iso: '2026-12-25', day: 'Dec 25 · Fri', title: 'Arrive Jaisalmer', stay: 'Jaisalmer – night 1',
+              notes: ['Morning arrival, freshen up', 'Hotel check-in or luggage drop', 'Relax after the overnight journey', 'Enjoy the golden-city atmosphere and local food'],
+              places: [['Gadisar Lake', 'Gadisar Lake, Jaisalmer', 26.9094, 70.9170]] },
+            { iso: '2026-12-26', day: 'Dec 26 · Sat', title: 'Jaisalmer sightseeing', stay: 'Jaisalmer – night 2',
+              notes: ['Return to the city and rest in the evening'],
+              places: [['Jaisalmer Fort', 'Jaisalmer Fort', 26.9124, 70.9129], ['Patwon Ki Haveli', 'Patwon Ki Haveli, Jaisalmer', 26.9163, 70.9150], ['Nathmal Ki Haveli', 'Nathmal Ki Haveli, Jaisalmer', 26.9142, 70.9170], ['Bada Bagh', 'Bada Bagh, Jaisalmer', 26.9444, 70.8953], ['Kuldhara Village', 'Kuldhara, Jaisalmer', 26.8176, 70.7897]] },
+            { iso: '2026-12-27', day: 'Dec 27 · Sun', title: 'Sam Sand Dunes desert camp', stay: 'Sam Desert Camp (fixed date)',
+              notes: ['Morning: relax and breakfast', '2–3 PM: transfer to Sam Sand Dunes (~45 min)', 'Camel or jeep safari', 'Sunset in the Thar Desert', 'Rajasthani folk dance, music and traditional dinner', 'Overnight desert tent stay'],
+              places: [['Jaisalmer (hotel)', 'Jaisalmer', 26.9157, 70.9083], ['Sam Sand Dunes', 'Sam Sand Dunes, Jaisalmer', 26.8340, 70.5120]] },
+            { iso: '2026-12-28', day: 'Dec 28 · Mon', title: 'Jaisalmer → Jodhpur', stay: 'Jodhpur – night 1',
+              notes: ['Sunrise and breakfast at camp', 'Return to Jaisalmer', 'Travel to Jodhpur (approx. 5–6 h)', 'Check in and rest'],
+              places: [['Sam Sand Dunes', 'Sam Sand Dunes, Jaisalmer', 26.8340, 70.5120], ['Jodhpur (hotel)', 'Jodhpur', 26.2389, 73.0243]] },
+            { iso: '2026-12-29', day: 'Dec 29 · Tue', title: 'Jodhpur sightseeing', stay: 'Jodhpur – night 2',
+              notes: ['Rooftop café with Mehrangarh Fort views'],
+              places: [['Mehrangarh Fort', 'Mehrangarh Fort, Jodhpur', 26.2980, 73.0188], ['Jaswant Thada', 'Jaswant Thada, Jodhpur', 26.3010, 73.0273], ['Clock Tower & Sardar Market', 'Sardar Market, Jodhpur', 26.2948, 73.0197], ['Blue City streets', 'Brahmpuri Blue City, Jodhpur', 26.2975, 73.0150]] },
+            { iso: '2026-12-30', day: 'Dec 30 · Wed', title: 'Jodhpur → Udaipur', stay: 'Udaipur – night 1',
+              notes: ['Travel to Udaipur (approx. 5 h by road; verify the service)', 'Check in', 'City Palace if time permits; Jagdish Temple', 'Lake Pichola boat ride', 'Bagore Ki Haveli if time permits'],
+              places: [['City Palace', 'City Palace, Udaipur', 24.5764, 73.6835], ['Jagdish Temple', 'Jagdish Temple, Udaipur', 24.5802, 73.6835], ['Lake Pichola (boat ride)', 'Lake Pichola, Udaipur', 24.5722, 73.6797], ['Bagore Ki Haveli', 'Bagore Ki Haveli, Udaipur', 24.5788, 73.6810]] },
+            { iso: '2026-12-31', day: 'Dec 31 · Thu', title: 'Udaipur → Coimbatore', stay: 'Trip complete',
+              notes: ['Breakfast and check out', 'Reach the airport with a good buffer', '12:30 PM flight to Coimbatore'],
+              places: [['Udaipur Airport', 'Maharana Pratap Airport, Udaipur', 24.6177, 73.8961], ['Coimbatore Airport', 'Coimbatore International Airport', 11.0300, 77.0434]] }
+        ];
+        const OVERVIEW = [['Chennai', 13.0827, 80.2707], ['Jaipur', 26.9124, 75.7873], ['Jaisalmer', 26.9157, 70.9083], ['Sam Sand Dunes', 26.8340, 70.5120], ['Jodhpur', 26.2389, 73.0243], ['Udaipur', 24.5854, 73.7125], ['Coimbatore', 11.0168, 76.9558]];
+        const OVERVIEW_HTML = `
+            <div class="day-card"><b>Route</b><div class="notes" style="margin-left:0">Chennai → Jaipur → Jaisalmer → Sam Sand Dunes → Jodhpur → Udaipur → Coimbatore</div></div>
+            <div class="day-card"><b>Stays</b><ul class="notes">
+                <li>Dec 22, 23 – Jaipur (2 nights)</li><li>Dec 24 – overnight bus to Jaisalmer</li>
+                <li>Dec 25, 26 – Jaisalmer city (2)</li><li>Dec 27 – Sam Desert Camp (1)</li>
+                <li>Dec 28, 29 – Jodhpur (2)</li><li>Dec 30 – Udaipur (1)</li></ul></div>
+            <div class="day-card"><b>Travel (approx.)</b><ul class="notes">
+                <li>Jaipur → Jaisalmer: AC sleeper bus, 10–13 h</li><li>Jaisalmer → Sam Dunes: 45 min</li>
+                <li>Jaisalmer → Jodhpur: train/bus, approx. 5–6 h</li><li>Jodhpur → Udaipur: road transport, approx. 5 h (verify service)</li></ul></div>
+            <div class="day-card"><b>Remember</b><ul class="notes">
+                <li>₹3,000 for two is a target desert-activity budget, not a quoted camp package. Confirm the camp price and inclusions directly.</li>
+                <li>Book Jaisalmer → Jodhpur only after checking the camp's return transfer time</li>
+                <li>Stay in Udaipur on Dec 30; the flight is 12:30 PM on Dec 31</li></ul></div>`;
+        let planDay = null, map = null, mapLayer = null;
+
+        const mapsUrl = q => (/iPhone|iPad|iPod/.test(navigator.userAgent)
+            ? 'https://maps.apple.com/?q=' : 'https://www.google.com/maps/search/?api=1&query=') + encodeURIComponent(q);
+        const isDone = k => !!(appData.done && appData.done[k]);
+        function toggleDone(k) {
+            appData.done = appData.done || {};
+            if (appData.done[k]) delete appData.done[k]; else appData.done[k] = 1;
+            saveData();
+            renderPlan();
+        }
+
+        function showPlan() {
+            if (planDay === null) {
+                const d = new Date();
+                const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+                planDay = TRIP.findIndex(t => t.iso === today); // -1 = overview
+            }
+            if (!map && typeof L !== 'undefined') {
+                map = L.map('tripMap', { scrollWheelZoom: false }).setView([26, 74], 6);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+                mapLayer = L.layerGroup().addTo(map);
+            }
+            if (!map) {
+                document.getElementById('tripMap').style.display = 'none';
+                document.getElementById('mapFallback').style.display = 'block';
+            }
+            renderPlan();
+            setTimeout(() => { if (map) { map.invalidateSize(); drawMap(); } }, 60);
+        }
+
+        function selectDay(i) { planDay = i; renderPlan(); drawMap(); }
+
+        function drawMap() {
+            if (!map) return;
+            mapLayer.clearLayers();
+            const pts = planDay < 0 ? OVERVIEW.map(o => ({ n: o[0], c: [o[1], o[2]] }))
+                                    : TRIP[planDay].places.map(p => ({ n: p[0], c: [p[2], p[3]] }));
+            pts.forEach((p, i) => L.marker(p.c, { icon: L.divIcon({ className: '', html: `<div class="pin">${i + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+                .bindPopup(esc(p.n)).addTo(mapLayer));
+            const ll = pts.map(p => p.c);
+            if (ll.length > 1) L.polyline(ll, { color: '#764ba2', weight: 3, dashArray: '6 6' }).addTo(mapLayer);
+            map.fitBounds(L.latLngBounds(ll).pad(0.3), { maxZoom: 13 });
+        }
+
+        function renderPlan() {
+            document.getElementById('dayChips').innerHTML = ['Overview', ...TRIP.map(t => t.day.split(' · ')[0])]
+                .map((l, i) => `<button type="button" class="chip${i - 1 === planDay ? ' active' : ''}" onclick="selectDay(${i - 1})">${l}</button>`).join('');
+
+            const el = document.getElementById('dayDetail');
+            if (planDay < 0) {
+                el.innerHTML = OVERVIEW_HTML;
+            } else {
+                const t = TRIP[planDay];
+                const details = appData.itinerary[planDay] || DEFAULT_ITINERARY[planDay];
+                el.innerHTML = `<div class="day-card"><div style="font-size:12px;font-weight:700;color:#667eea">${t.day}</div>
+                    <div class="itinerary-edit">
+                        <label>Day title<input value="${esc(details.title || t.title)}" onchange="updateItinerary(${planDay}, 'title', this.value)"></label>
+                        <label>Transport details<input value="${esc(details.transport)}" onchange="updateItinerary(${planDay}, 'transport', this.value)"></label>
+                        <label>Travel duration<input value="${esc(details.duration)}" onchange="updateItinerary(${planDay}, 'duration', this.value)"></label>
+                        <label>Accommodation / overnight stay<input value="${esc(details.stay)}" onchange="updateItinerary(${planDay}, 'stay', this.value)"></label>
+                        <label>Plan and notes<textarea onchange="updateItinerary(${planDay}, 'notes', this.value)">${esc(details.notes)}</textarea></label>
+                    </div></div>`
+                    + t.places.map((p, i) => {
+                        const k = `d${planDay}p${i}`, done = isDone(k);
+                        return `<div class="place-row${done ? ' done' : ''}"><label><input type="checkbox" ${done ? 'checked' : ''} onchange="toggleDone('${k}')"><span>${i + 1}. ${p[0]}</span></label>
+                            <a class="maplink" href="${mapsUrl(p[1])}" target="_blank" rel="noopener">Maps</a></div>`;
+                    }).join('');
+            }
+
+        }
+
+        function updateItinerary(index, key, value) {
+            if (!appData.itinerary[index]) return;
+            appData.itinerary[index][key] = value.trim();
+            saveData();
+        }
+
+        // Initialize on Load
+        window.addEventListener('load', initializeApp);
+    </script>
+</body>
+</html>
