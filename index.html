@@ -302,6 +302,20 @@
             border-bottom: none;
         }
 
+        .member-row .contribution-field {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .member-row .contribution-field input {
+            width: 120px;
+            min-height: 40px;
+            padding: 8px;
+        }
+
         .member-name {
             font-weight: 600;
             color: #333;
@@ -621,12 +635,13 @@
                 <div class="settings-group">
                     <h3>Trip Members</h3>
                     <div class="form-group">
-                        <label for="newMember">Add Member Name</label>
-                        <div style="display: flex; gap: 10px;">
-                            <input type="text" id="newMember" placeholder="Enter member name" style="flex: 1;">
-                            <button class="btn-secondary" onclick="addMember()" style="width: auto; padding: 12px 20px;">Add</button>
+                        <div class="form-row">
+                            <div><label for="newMember">Member name</label><input type="text" id="newMember" placeholder="Enter member name"></div>
+                            <div><label for="newContribution">Amount received (INR)</label><input type="number" id="newContribution" min="0" step="0.01" inputmode="decimal" value="0"></div>
                         </div>
+                        <button class="btn-secondary" type="button" onclick="addMember()" style="width: auto; padding: 12px 20px;">Add member</button>
                     </div>
+                    <div id="contributionsSummary" class="member-summary"></div>
                     <div id="membersList" style="margin-top: 15px;"></div>
                 </div>
 
@@ -753,7 +768,7 @@
         ];
         const DEFAULT_BOOKING_ITEMS = DEFAULT_BOOKINGS.map(name => ({ name, status: 'pending', amount: '', reference: '', notes: '' }));
 
-        let appData = { members: ['Traveler 1', 'Traveler 2'], expenses: [], budget: DEFAULT_BUDGET, bookings: [], itinerary: [], done: {} };
+        let appData = { members: ['Traveler 1', 'Traveler 2'], expenses: [], contributions: {}, budget: DEFAULT_BUDGET, bookings: [], itinerary: [], done: {} };
 
         let editingExpenseId = null;
         let expenseFilter = null;
@@ -959,9 +974,15 @@
         // Add Member
         function addMember() {
             const memberName = document.getElementById('newMember').value.trim();
+            const amountReceived = Number(document.getElementById('newContribution').value);
             
             if (!memberName) {
                 alert('Please enter a member name');
+                return;
+            }
+
+            if (!Number.isFinite(amountReceived) || amountReceived < 0) {
+                alert('Amount received must be zero or greater.');
                 return;
             }
 
@@ -971,10 +992,27 @@
             }
 
             appData.members.push(memberName);
+            appData.contributions = appData.contributions || {};
+            appData.contributions[memberName] = amountReceived;
             saveData();
             document.getElementById('newMember').value = '';
+            document.getElementById('newContribution').value = '0';
             renderMembers();
             updatePaidByOptions();
+        }
+
+        function updateContribution(index, value) {
+            const member = appData.members[index];
+            const amount = Number(value);
+            if (!member || value === '' || !Number.isFinite(amount) || amount < 0) {
+                alert('Amount received must be a valid amount of zero or greater.');
+                renderMembers();
+                return;
+            }
+            appData.contributions = appData.contributions || {};
+            appData.contributions[member] = amount;
+            saveData();
+            renderMembers();
         }
 
         // Remove Member
@@ -999,7 +1037,16 @@
                 alert('Enter a unique, non-empty member name.');
                 return;
             }
+            appData.contributions = appData.contributions || {};
+            if (next !== previous && Object.prototype.hasOwnProperty.call(appData.contributions, next)) {
+                alert('That name already has a saved contribution record. Choose a different name.');
+                return;
+            }
             appData.members[i] = next;
+            if (Object.prototype.hasOwnProperty.call(appData.contributions, previous)) {
+                appData.contributions[next] = appData.contributions[previous];
+                if (next !== previous) delete appData.contributions[previous];
+            }
             appData.expenses.forEach(expense => { if (expense.paidBy === previous) expense.paidBy = next; });
             saveData(); updateUI(); renderMembers();
         }
@@ -1007,6 +1054,10 @@
         // Render Members List
         function renderMembers() {
             const container = document.getElementById('membersList');
+            appData.contributions = appData.contributions || {};
+            const receivedTotal = Object.values(appData.contributions).reduce((sum, amount) => sum + Number(amount || 0), 0);
+            const contributionRows = Object.entries(appData.contributions).map(([member, amount]) => `<div class="member-row"><span class="member-name">${esc(member)}${appData.members.includes(member) ? '' : ' (archived)'}</span><span class="member-amount">${formatMoney(amount, 'INR')}</span></div>`).join('');
+            document.getElementById('contributionsSummary').innerHTML = `<div class="member-row"><strong>Total received</strong><strong>${formatMoney(receivedTotal, 'INR')}</strong></div>${contributionRows}`;
             
             if (appData.members.length === 0) {
                 container.innerHTML = '<div style="color: #999; padding: 20px; text-align: center;">No members added yet</div>';
@@ -1016,6 +1067,7 @@
             container.innerHTML = appData.members.map((member, i) => `
                 <div class="member-row">
                     <span class="member-name">👤 ${esc(member)}</span>
+                    <label class="contribution-field">Received (INR)<input type="number" min="0" step="0.01" inputmode="decimal" value="${Number(appData.contributions[member] || 0)}" onchange="updateContribution(${i}, this.value)"></label>
                     <div class="expense-actions"><button class="btn-edit" onclick="editMemberAt(${i})">Edit</button><button class="btn-delete" onclick="removeMemberAt(${i})">Remove</button></div>
                 </div>
             `).join('');
@@ -1188,6 +1240,15 @@
                 }
             } catch (e) { /* storage blocked or corrupted: start fresh */ }
             appData.budget = Number(appData.budget) > 0 ? Number(appData.budget) : DEFAULT_BUDGET;
+            appData.contributions = appData.contributions && typeof appData.contributions === 'object' && !Array.isArray(appData.contributions) ? appData.contributions : {};
+            Object.entries(appData.contributions).forEach(([member, amount]) => {
+                const normalizedAmount = Number(amount);
+                appData.contributions[member] = Number.isFinite(normalizedAmount) && normalizedAmount >= 0 ? normalizedAmount : 0;
+            });
+            appData.members.forEach(member => {
+                if (!Object.prototype.hasOwnProperty.call(appData.contributions, member)) appData.contributions[member] = 0;
+                else appData.contributions[member] = Number(appData.contributions[member]) >= 0 ? Number(appData.contributions[member]) : 0;
+            });
             appData.bookings = Array.isArray(savedData?.bookings)
                 ? savedData.bookings.map(item => ({ name: String(item.name || 'Booking'), status: ['booked', 'pending', 'not-required'].includes(item.status) ? item.status : 'pending', amount: item.amount ?? '', reference: String(item.reference || ''), notes: String(item.notes || '') }))
                 : DEFAULT_BOOKING_ITEMS.map(item => ({ ...item }));
@@ -1234,11 +1295,15 @@
                         appData = {
                             members: imported.members,
                             expenses: imported.expenses.map(expense => ({ ...expense, amount: Number(expense.amount), currency: normalizeCurrency(expense.currency), city: expense.city || cityForDate(expense.date), notes: expense.notes || '', split: expense.split !== false, isFlight: !!expense.isFlight })),
+                            contributions: { ...imported.contributions },
                             budget: imported.budget ?? DEFAULT_BUDGET,
                             bookings: imported.bookings ?? DEFAULT_BOOKING_ITEMS.map(item => ({ ...item })),
                             itinerary: imported.itinerary?.length === DEFAULT_ITINERARY.length ? imported.itinerary.map((item, index) => ({ ...DEFAULT_ITINERARY[index], ...item })) : DEFAULT_ITINERARY.map(item => ({ ...item })),
                             done: imported.done && typeof imported.done === 'object' && !Array.isArray(imported.done) ? imported.done : {}
                         };
+                        appData.members.forEach(member => {
+                            if (!Object.prototype.hasOwnProperty.call(appData.contributions, member)) appData.contributions[member] = 0;
+                        });
                         saveData();
                         updateUI();
                         renderMembers(); renderBookings();
@@ -1260,6 +1325,7 @@
                 Array.isArray(data.expenses) && data.expenses.every(expense => expense && typeof expense.name === 'string' && Number.isFinite(Number(expense.amount)) && Number(expense.amount) > 0 && typeof expense.paidBy === 'string' && (expense.currency === undefined || supportedCurrencies.has(expense.currency))) &&
                 (data.bookings === undefined || (Array.isArray(data.bookings) && data.bookings.every(item => item && typeof item.name === 'string' && (item.status === undefined || ['booked', 'pending', 'not-required'].includes(item.status)) && (item.amount === undefined || item.amount === '' || (Number.isFinite(Number(item.amount)) && Number(item.amount) >= 0))))) &&
                 (data.itinerary === undefined || (Array.isArray(data.itinerary) && data.itinerary.every(item => item && ['title', 'transport', 'duration', 'stay', 'notes'].every(key => item[key] === undefined || typeof item[key] === 'string')))) &&
+                (data.contributions === undefined || (!!data.contributions && typeof data.contributions === 'object' && !Array.isArray(data.contributions) && Object.entries(data.contributions).every(([member, amount]) => typeof member === 'string' && Number.isFinite(Number(amount)) && Number(amount) >= 0))) &&
                 (data.done === undefined || (!!data.done && typeof data.done === 'object' && !Array.isArray(data.done))) &&
                 (data.budget === undefined || (Number.isFinite(Number(data.budget)) && Number(data.budget) > 0));
         }
